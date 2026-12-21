@@ -35,6 +35,15 @@ This is the WASM-GC version of EaglercraftX and may not be compatible with outda
 <h2>Game will launch in <span id="launchCountdownNumber">5</span>...</h2>
 <div class="launch_bar"><div id="launchCountdownProgress"></div>
 <p class="launch_skip"><button id="skipCountdown" autofocus>Skip Countdown</button></p></div>
+<form id="joinFriend">
+<h3>Join a friend's world</h3>
+<label for="joinCode">Type the join code from your friend's game</label>
+<div class="join_row">
+<input id="joinCode" type="text" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Join code" />
+<button type="submit">Join</button>
+</div>
+<p id="joinMessage" role="status"></p>
+</form>
 </div>
 </div>
 </body>

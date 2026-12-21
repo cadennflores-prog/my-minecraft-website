@@ -37,5 +37,23 @@
 			clearInterval(launchInterval);
 			launchNow();
 		});
+
+		// Join a friend: the game opens their shared world as soon as it loads
+		var joinCode = document.getElementById("joinCode");
+		joinCode.addEventListener("focus", function() {
+			clearInterval(launchInterval); // don't start the game while someone is typing
+		});
+		document.getElementById("joinFriend").addEventListener("submit", function(e) {
+			e.preventDefault();
+			var code = joinCode.value.trim();
+			if(!code) {
+				document.getElementById("joinMessage").innerText = "Type a join code first.";
+				joinCode.focus();
+				return;
+			}
+			clearInterval(launchInterval);
+			window.eaglercraftXOpts.joinWorld = code;
+			launchNow();
+		});
 	});
 })();

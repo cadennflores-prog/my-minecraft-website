@@ -5,6 +5,10 @@ window.eaglercraftXOpts = {
 	container: "game_frame",
 	worldsDB: "worlds", // where worlds are saved in the browser; changing this hides existing worlds
 	launchSkipCountdown: false, // set to true to skip the 5 second countdown
+	// Servers on the Multiplayer screen. "localhost" means a server running on this computer.
+	servers: [
+		{ addr: "ws://localhost:25565", name: "My Server" }
+	],
 	relays: [
 		{ addr: "wss://relay.eaglercraft.net/", comment: "Eaglercraft Shared World Relay", primary: true }
 	]
