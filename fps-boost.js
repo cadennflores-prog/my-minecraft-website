@@ -1,25 +1,24 @@
 "use strict";
 
 // Makes the game lighter to draw. Works the same in singleplayer and multiplayer.
-// Turn it on/off or adjust it in config.js.
+// Turn it on/off or adjust it in OUR SETTINGS.
 (function() {
-	const cfg = window.fpsBoost || {};
-	const SETTINGS_KEY = "_eaglercraftX.g";
-	const MARK_KEY = "fpsBoost.applied";
-	const BACKUP_KEY = "fpsBoost.backup";
+	const mods = window.ourMods;
+	const cfg = { enabled: mods.fpsBoost, resolutionScale: mods.resolutionScale, settings: mods.settings };
+	const MARK_KEY = "fpsBoost26.applied";
+	const BACKUP_KEY = "fpsBoost26.backup";
+	let SETTINGS_KEY = "_eaglercraftX.g"; // storage.js may move this
 
 	// 1. Draw fewer pixels. The game sizes its picture from devicePixelRatio.
-	if(cfg.enabled) {
+	//    Phones and tablets already have their own limit.
+	const profile = window.__eaglerDeviceProfile;
+	if(cfg.enabled && !(profile && profile.mobile)) {
 		const scale = Math.min(1, Math.max(0.25, Number(cfg.resolutionScale) || 1));
 		const proto = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
 		const real = proto && proto.get ? function() { return proto.get.call(window); } : function() { return 1; };
 		Object.defineProperty(window, "devicePixelRatio", {
 			configurable: true,
-			get: function() {
-				// Phones and tablets get their own size from mobile.js
-				if(window.touchPixelRatio) return Math.min(real() || 1, window.touchPixelRatio);
-				return Math.min(real() || 1, 1) * scale;
-			}
+			get: function() { return Math.min(real() || 1, 1) * scale; }
 		});
 	}
 
@@ -45,9 +44,12 @@
 		localStorage.setItem(SETTINGS_KEY, btoa(bin));
 	}
 
-	// 2. Change the video settings once per edit of config.js, so anything
+	// 2. Change the video settings once per edit of OUR SETTINGS, so anything
 	//    you change later in the game's own menu is kept.
 	async function applySettings() {
+		// The very first time, let the game make its own settings file.
+		// The boost settings then go in the next time it is opened.
+		if(!/^version:/m.test(await readSettings())) return;
 		const mark = localStorage.getItem(MARK_KEY);
 		if(!cfg.enabled) {
 			if(mark === null) return;
@@ -85,8 +87,11 @@
 		return before;
 	}
 
-	// game.js waits for this before starting. If it fails, the game still starts normally.
-	window.fpsBoostReady = applySettings().catch(function(e) {
+	// The game waits for this before starting. If it fails, the game still starts normally.
+	window.fpsBoostReady = window.ourStorageReady.then(function() {
+		SETTINGS_KEY = (window.eaglercraftXOpts.localStorageNamespace || "_eaglercraftX") + ".g";
+		return applySettings();
+	}).catch(function(e) {
 		console.warn("FPS boost: could not change the settings", e);
 	});
 })();

@@ -1,34 +1,22 @@
 "use strict";
 
-// Game settings. This is the file to edit.
-window.eaglercraftXOpts = {
-	container: "game_frame",
-	worldsDB: "worlds", // where worlds are saved in the browser; changing this hides existing worlds
-	launchSkipCountdown: false, // set to true to skip the 5 second countdown
-	// Servers on the Multiplayer screen. "localhost" means a server running on this computer.
-	servers: [
-		{ addr: "ws://localhost:25565", name: "My Server" }
-	],
-	relays: [
-		{ addr: "wss://relay.eaglercraft.net/", comment: "Eaglercraft Shared World Relay", primary: true }
-	]
-};
-
-// FPS boost, for singleplayer and multiplayer.
-window.fpsBoost = {
-	enabled: true, // set to false to go back to how the game was before
-	resolutionScale: 0.75, // 1 = sharpest, 0.75 = faster, 0.5 = fastest but blocky
-	settings: {
+// ==== OUR SETTINGS (change these) ====
+window.ourMods = {
+	fpsBoost: true, // set to false to go back to how the game was before
+	resolutionScale: 0.75, // computers only: 1 = sharpest, 0.75 = faster, 0.5 = fastest but blocky
+	joystick: true, // phones and tablets: false brings back the W A S D buttons
+	joinFriend: true, // the "Join a friend" box on the main menu
+	separateWorlds: true, // keeps this game's worlds apart from the 1.8 game's, so it can't change them
+	settings: { // video settings, applied once; you can still change them in the game
+		graphicsPreset: '"custom"', // so the game keeps the choices below
+		renderClouds: '"false"',
 		particles: 2, // 0 = all, 1 = decreased, 2 = minimal
-		renderClouds: false,
 		entityShadows: false,
-		fxaa: 2, // edge smoothing: 0 = auto, 1 = on, 2 = off
-		connectedTexturesOF: 0,
-		customSkyOF: false
+		biomeBlendRadius: 0,
+		vignette: false,
+		weatherRadius: 3,
+		chunkSectionFadeInTime: 0.0,
+		menuBackgroundBlurriness: 0
 	}
 };
-
-// Phones and tablets
-window.mobileControls = {
-	joystick: true // set to false to use the game's arrow buttons instead
-};
+// ==== END OF SETTINGS ====

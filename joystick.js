@@ -1,186 +1,136 @@
 "use strict";
 
-// Roblox-style joystick for phones and tablets. It replaces the game's arrow buttons.
-// Turn it off in config.js to get the arrows back.
+// Roblox-style joystick for phones and tablets. It sits on top of the game's
+// W A S D buttons. The game's own RUN, SNK and JMP buttons still work.
 (function() {
-	const cfg = window.mobileControls || {};
 	const isTouch = navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches;
-	if(!isTouch || cfg.joystick === false) return;
+	if(!isTouch) return;
+	document.documentElement.classList.add("touch");
 
-	// ---- Hide the arrow buttons ----
-	// All touch buttons share one picture. Rub out the arrows and the sneak
-	// button in the middle of them as the game loads it. The size identifies it.
-	const TOUCH_PICTURE_BYTES = 13590;
-	const ERASE = [[56, 0, 23, 89], [18, 0, 18, 36], [18, 108, 18, 36]]; // x, y, width, height
-	const pictures = new Set();
-	const createURL = URL.createObjectURL;
-	URL.createObjectURL = function(blob) {
-		const url = createURL.call(URL, blob);
-		if(blob && blob.type === "image/png" && blob.size === TOUCH_PICTURE_BYTES) pictures.add(url);
-		return url;
-	};
-	const drawImage = CanvasRenderingContext2D.prototype.drawImage;
-	CanvasRenderingContext2D.prototype.drawImage = function(image) {
-		drawImage.apply(this, arguments);
-		if(pictures.size && image && pictures.has(image.src)) {
-			for(const r of ERASE) this.clearRect(r[0], r[1], r[2], r[3]);
-		}
-	};
+	// The game makes only its picture fullscreen, which would hide our buttons
+	const full = Element.prototype.requestFullscreen;
+	if(full) {
+		Element.prototype.requestFullscreen = async function() {
+			await full.call(document.documentElement, { navigationUI: "hide" });
+			try { await screen.orientation.lock("landscape"); }catch(e) { /* not allowed on this phone */ }
+		};
+	}
 
-	// ---- Press the game's movement keys ----
+	// Keep the screen from turning off while playing
+	let wakeLock = null;
+	async function keepAwake() {
+		if(!navigator.wakeLock || document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+		try { wakeLock = await navigator.wakeLock.request("screen"); }catch(e) { /* battery saver */ }
+	}
+	window.addEventListener("touchend", keepAwake, { capture: true });
+
+	if(!window.ourMods.joystick) return;
+
 	const KEYS = {
 		forward: ["KeyW", "w", 87],
 		left: ["KeyA", "a", 65],
 		back: ["KeyS", "s", 83],
-		right: ["KeyD", "d", 68],
-		sprint: ["KeyR", "r", 82],
-		sneak: ["ShiftLeft", "Shift", 16]
+		right: ["KeyD", "d", 68]
 	};
 	const down = new Set();
-	function setKey(name, pressed) {
-		if(down.has(name) === pressed) return;
-		if(pressed) down.add(name); else down.delete(name);
+	function send(name, pressed) {
 		const k = KEYS[name];
-		const e = new KeyboardEvent(pressed ? "keydown" : "keyup", {
-			code: k[0], key: k[1], location: name === "sneak" ? 1 : 0, cancelable: true
-		});
+		const e = new KeyboardEvent(pressed ? "keydown" : "keyup", { code: k[0], key: k[1], bubbles: true, cancelable: true });
 		Object.defineProperty(e, "which", { value: k[2] });
 		Object.defineProperty(e, "keyCode", { value: k[2] });
 		window.dispatchEvent(e);
 	}
-
-	// ---- The joystick ----
-	const box = document.createElement("div");
-	box.id = "joystick";
-	box.hidden = true;
-	box.innerHTML =
-		'<div id="stickZone"></div>' +
-		'<div id="stickBase"><div id="stickKnob"></div></div>' +
-		'<button id="sneakButton" type="button" aria-pressed="false">Sneak</button>';
-	const zone = box.querySelector("#stickZone");
-	const base = box.querySelector("#stickBase");
-	const knob = box.querySelector("#stickKnob");
-	const sneak = box.querySelector("#sneakButton");
-
-	let radius = 60; // how far the knob travels
-	let home = { x: 0, y: 0 }; // where the joystick rests
-	let center = home;
-	let finger = null;
-
-	function moveBase(p) {
-		center = p;
-		base.style.left = p.x + "px";
-		base.style.top = p.y + "px";
+	function setKey(name, pressed) {
+		if(down.has(name) === pressed) return;
+		if(pressed) down.add(name); else down.delete(name);
+		send(name, pressed);
 	}
 
-	function steer(e) {
-		const dx = e.clientX - center.x;
-		const dy = e.clientY - center.y;
-		const dist = Math.hypot(dx, dy);
-		const pull = Math.min(1, radius / (dist || 1));
-		knob.style.transform = "translate(" + dx * pull + "px, " + dy * pull + "px)";
+	// Running: Minecraft starts a run when forward is tapped twice quickly
+	let running = false;
+	let runTimers = [];
+	function setRun(on) {
+		if(on === running) return;
+		running = on;
+		base.classList.toggle("run", on);
+		runTimers.forEach(clearTimeout);
+		runTimers = [];
+		if(!on) {
+			if(down.has("forward")) { // let go for a moment to drop back to walking
+				send("forward", false);
+				runTimers.push(setTimeout(function() { if(down.has("forward")) send("forward", true); }, 80));
+			}
+			return;
+		}
+		[false, true, false, true].forEach(function(pressed, i) {
+			runTimers.push(setTimeout(function() { if(down.has("forward")) send("forward", pressed); }, i * 75));
+		});
+	}
 
-		// Eight directions. Ignore tiny movements near the middle.
-		const moving = dist > radius * 0.25;
+	const base = document.createElement("div");
+	base.id = "stickBase";
+	base.hidden = true;
+	base.innerHTML = '<div id="stickKnob"></div>';
+	const knob = base.firstChild;
+	let radius = 60;
+	let finger = null;
+
+	function steer(e) {
+		const r = base.getBoundingClientRect();
+		const dx = e.clientX - (r.left + r.width / 2);
+		const dy = e.clientY - (r.top + r.height / 2);
+		const dist = Math.hypot(dx, dy);
+		const reach = radius * 0.7;
+		const pull = Math.min(1, reach / (dist || 1));
+		knob.style.transform = "translate(" + dx * pull + "px, " + dy * pull + "px)";
+		const moving = dist > radius * 0.2;
 		const x = moving ? dx / dist : 0;
 		const y = moving ? dy / dist : 0;
 		setKey("forward", y < -0.38);
 		setKey("back", y > 0.38);
 		setKey("left", x < -0.38);
 		setKey("right", x > 0.38);
-		// Push past the edge, forward, to run
-		const run = y < -0.7 && dist > radius * 1.15 && !down.has("sneak");
-		setKey("sprint", run);
-		base.classList.toggle("run", run);
+		setRun(y < -0.7 && dist > radius * (running ? 1 : 1.15)); // past the edge, forward
 	}
-
 	function letGo() {
 		finger = null;
-		for(const k of ["forward", "back", "left", "right", "sprint"]) setKey(k, false);
+		runTimers.forEach(clearTimeout);
+		runTimers = [];
+		running = false;
+		for(const k in KEYS) setKey(k, false);
 		knob.style.transform = "";
 		base.classList.remove("held", "run");
-		moveBase(home);
 	}
-
-	function setSneak(on) {
-		setKey("sneak", on);
-		sneak.setAttribute("aria-pressed", String(on));
-	}
-
-	zone.addEventListener("pointerdown", function(e) {
+	base.addEventListener("pointerdown", function(e) {
 		e.preventDefault();
 		if(finger !== null) return;
 		finger = e.pointerId;
-		try { zone.setPointerCapture(finger); }catch(err) { /* finger already lifted */ }
-		// Like Roblox, the joystick jumps to your thumb, but stays on the screen
-		const edge = radius * 1.1;
-		moveBase({
-			x: Math.max(edge, e.clientX),
-			y: Math.min(window.innerHeight - edge, e.clientY)
-		});
+		try { base.setPointerCapture(finger); }catch(err) { /* finger already lifted */ }
 		base.classList.add("held");
 		steer(e);
 	});
-	zone.addEventListener("pointermove", function(e) {
-		if(e.pointerId === finger) steer(e);
-	});
+	base.addEventListener("pointermove", function(e) { if(e.pointerId === finger) steer(e); });
 	for(const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-		zone.addEventListener(type, function(e) {
-			if(e.pointerId === finger) letGo();
-		});
+		base.addEventListener(type, function(e) { if(e.pointerId === finger) letGo(); });
 	}
-	sneak.addEventListener("pointerdown", function(e) {
-		e.preventDefault();
-		setSneak(!down.has("sneak"));
-	});
-	box.addEventListener("contextmenu", function(e) { e.preventDefault(); });
-
-	// Cover the old arrows, but leave the item bar free. One unit is one menu pixel.
-	function layout(menuWidth, menuHeight) {
-		const px = window.innerWidth / menuWidth;
-		const w = 155 * px;
-		const h = 155 * px;
-		const barLeft = (menuWidth / 2 - 93) * px;
-		const barTop = h - 24 * px;
-		zone.style.width = w + "px";
-		zone.style.height = h + "px";
-		zone.style.clipPath = barLeft < w
-			? "polygon(0 0, 100% 0, 100% " + barTop + "px, " + barLeft + "px " + barTop + "px, " + barLeft + "px 100%, 0 100%)"
-			: "none";
-		radius = Math.min(60, 38 * px);
-		base.style.width = base.style.height = radius * 2 + "px";
-		const roomy = barLeft > radius * 2.3; // enough space beside the item bar?
-		home = {
-			x: Math.max(radius * 1.3, 62 * px),
-			y: window.innerHeight - (roomy ? Math.max(radius * 1.3, 62 * px) : 62 * px + radius * 1.1)
-		};
-		sneak.style.left = 112 * px + "px";
-		sneak.style.bottom = 112 * px + "px";
-		if(finger === null) moveBase(home);
-	}
+	base.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+	window.addEventListener("blur", letGo);
+	document.addEventListener("visibilitychange", letGo);
 
 	let started = false;
-	const opts = window.eaglercraftXOpts;
-	const hooks = opts.hooks = opts.hooks || {};
-	const previous = hooks.screenChanged;
-	hooks.screenChanged = function(screen, menuWidth, menuHeight) {
-		if(typeof previous === "function") previous.apply(this, arguments);
+	window.ourScreenHooks.push(function(screen, menuWidth) {
 		if(screen) started = true;
-		const playing = started && !screen; // no menu open
-		if(!playing) {
-			letGo();
-			setSneak(false);
-		}else {
-			layout(menuWidth, menuHeight);
-			if(!box.isConnected) document.body.appendChild(box);
+		const playing = started && !screen;
+		if(!playing) letGo();
+		else {
+			// Exactly over the W A S D buttons. One unit is one menu pixel.
+			const px = window.innerWidth / menuWidth;
+			radius = 49 * px;
+			base.style.width = base.style.height = radius * 2 + "px";
+			base.style.left = 57.5 * px - radius + "px";
+			base.style.bottom = 46.5 * px - radius + "px";
+			if(!base.isConnected) document.body.appendChild(base);
 		}
-		box.hidden = !playing;
-	};
-
-	function stop() {
-		letGo();
-		setSneak(false);
-	}
-	window.addEventListener("blur", stop);
-	document.addEventListener("visibilitychange", stop);
+		base.hidden = !playing;
+	});
 })();
