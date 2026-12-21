@@ -27,3 +27,8 @@ window.fpsBoost = {
 		customSkyOF: false
 	}
 };
+
+// Phones and tablets
+window.mobileControls = {
+	joystick: true // set to false to use the game's arrow buttons instead
+};

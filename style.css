@@ -220,3 +220,67 @@ html.touch #skipCountdown {
 #fullscreenButton[hidden] {
 	display: none;
 }
+
+/* Joystick (phones and tablets) */
+#joystick[hidden] {
+	display: none;
+}
+
+#stickZone {
+	position: fixed;
+	z-index: 150;
+	left: 0px;
+	bottom: 0px;
+	touch-action: none;
+}
+
+#stickBase {
+	position: fixed;
+	z-index: 151;
+	box-sizing: border-box;
+	border: 3px solid rgba(255, 255, 255, 0.55);
+	border-radius: 50%;
+	background-color: rgba(0, 0, 0, 0.3);
+	opacity: 0.7;
+	translate: -50% -50%;
+	pointer-events: none;
+}
+
+#stickBase.held {
+	opacity: 1;
+}
+
+#stickBase.run {
+	border-color: #7CFC6A;
+}
+
+#stickKnob {
+	position: absolute;
+	inset: 0px;
+	width: 48%;
+	height: 48%;
+	margin: auto;
+	border-radius: 50%;
+	background-color: rgba(255, 255, 255, 0.85);
+	box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+#sneakButton {
+	position: fixed;
+	z-index: 152;
+	width: 58px;
+	height: 44px;
+	padding: 0px;
+	border: 2px solid rgba(255, 255, 255, 0.55);
+	border-radius: 22px;
+	background-color: rgba(0, 0, 0, 0.35);
+	color: white;
+	font: bold 13px sans-serif;
+	touch-action: none;
+}
+
+#sneakButton[aria-pressed="true"] {
+	border-color: white;
+	background-color: rgba(255, 255, 255, 0.85);
+	color: black;
+}
