@@ -11,3 +11,13 @@ function addGameData(id, sizes, text) {
 	holder.textContent = text;
 	document.head.appendChild(holder);
 }
+
+// The same, for data too big for one file. The parts load in order.
+const gameDataParts = {};
+function addGameDataPart(id, sizes, part, total, text) {
+	const parts = gameDataParts[id] = gameDataParts[id] || [];
+	parts[part - 1] = text;
+	if(part < total) return;
+	delete gameDataParts[id];
+	addGameData(id, sizes, parts.join(""));
+}
