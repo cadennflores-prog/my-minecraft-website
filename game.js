@@ -12,7 +12,8 @@
 		var el = document.getElementById("launch_countdown_screen");
 		if(el && el.parentNode) el.parentNode.removeChild(el);
 		document.body.style.backgroundColor = "black";
-		main();
+		// Let fps-boost.js finish changing the settings first
+		Promise.resolve(window.fpsBoostReady).then(function() { main(); });
 	};
 
 	var launchTick = function() {

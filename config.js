@@ -9,3 +9,17 @@ window.eaglercraftXOpts = {
 		{ addr: "wss://relay.eaglercraft.net/", comment: "Eaglercraft Shared World Relay", primary: true }
 	]
 };
+
+// FPS boost, for singleplayer and multiplayer.
+window.fpsBoost = {
+	enabled: true, // set to false to go back to how the game was before
+	resolutionScale: 0.75, // 1 = sharpest, 0.75 = faster, 0.5 = fastest but blocky
+	settings: {
+		particles: 2, // 0 = all, 1 = decreased, 2 = minimal
+		renderClouds: false,
+		entityShadows: false,
+		fxaa: 2, // edge smoothing: 0 = auto, 1 = on, 2 = off
+		connectedTexturesOF: 0,
+		customSkyOF: false
+	}
+};
