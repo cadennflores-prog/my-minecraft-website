@@ -15,7 +15,11 @@
 		const real = proto && proto.get ? function() { return proto.get.call(window); } : function() { return 1; };
 		Object.defineProperty(window, "devicePixelRatio", {
 			configurable: true,
-			get: function() { return Math.min(real() || 1, 1) * scale; }
+			get: function() {
+				// Phones and tablets get their own size from mobile.js
+				if(window.touchPixelRatio) return Math.min(real() || 1, window.touchPixelRatio);
+				return Math.min(real() || 1, 1) * scale;
+			}
 		});
 	}
 

@@ -26,33 +26,15 @@
 	};
 
 	window.addEventListener("load", function() {
-		if(launchSkipCountdown || (window.eaglercraftXOpts && window.eaglercraftXOpts.launchSkipCountdown === true)) {
+		if(launchSkipCountdown || window.joiningFriend || (window.eaglercraftXOpts && window.eaglercraftXOpts.launchSkipCountdown === true)) {
 			launchNow();
 			return;
 		}
 		launchCountdownNumberElement = document.getElementById("launchCountdownNumber");
 		launchCountdownProgressElement = document.getElementById("launchCountdownProgress");
-		launchInterval = setInterval(launchTick, 50);
+		if(!window.waitForTap) launchInterval = setInterval(launchTick, 50);
 		document.getElementById("skipCountdown").addEventListener("click", function() {
 			clearInterval(launchInterval);
-			launchNow();
-		});
-
-		// Join a friend: the game opens their shared world as soon as it loads
-		var joinCode = document.getElementById("joinCode");
-		joinCode.addEventListener("focus", function() {
-			clearInterval(launchInterval); // don't start the game while someone is typing
-		});
-		document.getElementById("joinFriend").addEventListener("submit", function(e) {
-			e.preventDefault();
-			var code = joinCode.value.trim();
-			if(!code) {
-				document.getElementById("joinMessage").innerText = "Type a join code first.";
-				joinCode.focus();
-				return;
-			}
-			clearInterval(launchInterval);
-			window.eaglercraftXOpts.joinWorld = code;
 			launchNow();
 		});
 	});
